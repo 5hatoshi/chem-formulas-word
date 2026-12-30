@@ -16,7 +16,7 @@ const POLL_QUIET_MS = 3000;
 const ITEM_NOT_FOUND = 'ItemNotFound';
 const CARET = '^';
 const RANGE_PROPERTIES = ['text', 'font/name', 'font/subscript', 'font/superscript'];
-export const ADDIN_VERSION = '1.0.4';
+export const ADDIN_VERSION = '1.0.5';
 
 let reportSkipped = () => {};
 
@@ -223,7 +223,15 @@ export async function convertParagraph(context, paragraphId, previousSeen) {
     toConvert.filter((hit) => !isCaretTouching(hit)),
   );
   const ready = located.filter(({ range }) => isNotFullyRaised(range));
-  const waitingKeys = new Set(toConvert.filter(isCaretTouching).map(formulaKey));
+  // Fast typing can change the text before Word searches it, so a formula that was not
+  // found is tried again. One with a written copy is not: each write raises an event,
+  // which would write that copy again without end.
+  const readyKeys = new Set(ready.map(({ hit }) => formulaKey(hit)));
+  const isLost = (hit) =>
+    !located.some((entry) => entry.hit === hit) && !readyKeys.has(formulaKey(hit));
+  const waitingKeys = new Set(
+    toConvert.filter((hit) => isCaretTouching(hit) || isLost(hit)).map(formulaKey),
+  );
 
   const nextSeen = new Map(
     [...seen]
