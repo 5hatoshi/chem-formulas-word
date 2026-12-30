@@ -1,6 +1,8 @@
 /* global Office, Word */
+import { parseExceptions } from './src/exceptions.js';
 import {
   ADDIN_VERSION,
+  convertDocument,
   convertSelection,
   createAutoConverter,
   onFormulaSkipped,
@@ -8,6 +10,7 @@ import {
 } from './src/word.js';
 
 const AUTO_SETTING_KEY = 'chem-vzorce.auto';
+const EXCEPTIONS_KEY = 'chem-vzorce.vyjimky';
 const MIN_EVENT_API_VERSION = '1.6';
 const SHORTCUT_MAC = '⌘⇧⌥H';
 const SHORTCUT_OTHER = 'Ctrl+Alt+Shift+H';
@@ -20,13 +23,23 @@ const readAutoSetting = () => {
   }
 };
 
-const saveAutoSetting = (isEnabled) => {
+const saveSetting = (key, value) => {
   try {
-    localStorage.setItem(AUTO_SETTING_KEY, isEnabled ? 'on' : 'off');
+    localStorage.setItem(key, value);
   } catch (error) {
     console.error('Nastavení se nepodařilo uložit', error);
   }
 };
+
+const readExceptionsText = () => {
+  try {
+    return localStorage.getItem(EXCEPTIONS_KEY) ?? '';
+  } catch {
+    return '';
+  }
+};
+
+let exceptions = parseExceptions(readExceptionsText());
 
 const setStatus = (message, kind = 'info') => {
   const status = document.getElementById('status');
@@ -40,24 +53,42 @@ const reportError = (error) => {
   setStatus('Vzorce se nepodařilo upravit. Zkus to prosím znovu.', 'error');
 };
 
+const clearSkipped = () => {
+  document.getElementById('skipped').textContent = '';
+};
+
 const reportConverted = (count) => {
-  if (count > 0) document.getElementById('skipped').textContent = '';
   setStatus(count > 0 ? `Upraveno vzorců: ${count}` : 'Nenašel jsem žádný vzorec k úpravě.');
 };
 
-const convertNow = async () => {
+const runConversion = async (convert) => {
+  clearSkipped();
   try {
-    await Word.run(async (context) => reportConverted(await convertSelection(context)));
+    await Word.run(async (context) => reportConverted(await convert(context, exceptions)));
   } catch (error) {
     reportError(error);
   }
+};
+
+const convertNow = () => runConversion(convertSelection);
+
+const convertWholeDocument = async () => {
+  const button = document.getElementById('convert-document-button');
+  button.disabled = true;
+  setStatus('Procházím dokument…');
+  await runConversion(convertDocument);
+  button.disabled = false;
 };
 
 const converter = createAutoConverter({
   runWord: (task) => Word.run(task),
   readActive: () => Word.run(readActiveParagraph),
   onError: reportError,
-  onConverted: reportConverted,
+  onConverted: (count) => {
+    clearSkipped();
+    reportConverted(count);
+  },
+  getExceptions: () => exceptions,
 });
 
 let eventHandlers = [];
@@ -87,7 +118,7 @@ const stopAutoConversion = async () => {
 const setAutoConversion = async (isEnabled) => {
   try {
     await (isEnabled ? startAutoConversion() : stopAutoConversion());
-    saveAutoSetting(isEnabled);
+    saveSetting(AUTO_SETTING_KEY, isEnabled ? 'on' : 'off');
     setStatus(isEnabled ? 'Automatická úprava je zapnutá.' : 'Automatická úprava je vypnutá.');
   } catch (error) {
     console.error('Automatickou úpravu se nepodařilo přepnout', error);
@@ -114,6 +145,15 @@ Office.onReady(async () => {
   const isMac = Office.context.platform === Office.PlatformType.Mac;
   document.getElementById('shortcut-hint').textContent = isMac ? SHORTCUT_MAC : SHORTCUT_OTHER;
   document.getElementById('convert-button').addEventListener('click', convertNow);
+  document.getElementById('convert-document-button').addEventListener('click', convertWholeDocument);
+
+  const exceptionsInput = document.getElementById('exceptions');
+  exceptionsInput.value = readExceptionsText();
+  exceptionsInput.addEventListener('input', () => {
+    exceptions = parseExceptions(exceptionsInput.value);
+    saveSetting(EXCEPTIONS_KEY, exceptionsInput.value);
+  });
+
   document.getElementById('version').textContent = `Verze ${ADDIN_VERSION}`;
   onFormulaSkipped((source, found) => {
     document.getElementById('skipped').textContent =

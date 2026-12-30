@@ -7,6 +7,7 @@
 import { findFormulas } from './formula.js';
 
 const WRITTEN_ARROW = /[→⇌↔]/g;
+const NO_EXCEPTIONS = new Set();
 
 /**
  * Word's search returns every raw match, so "H2" also matches inside "H2O".
@@ -39,6 +40,25 @@ export function formulaKey(hit) {
 }
 
 /**
+ * Finds formulas, leaving out the user's exceptions. A single selected token is an
+ * explicit request, so exceptions do not apply to it.
+ * @param {string} text @param {Mode} mode @param {ReadonlySet<string>} [exceptions]
+ * @returns {FormulaHit[]}
+ */
+export function findWantedFormulas(text, mode, exceptions = NO_EXCEPTIONS) {
+  const hits = findFormulas(text, mode);
+  return mode === 'lenient' ? hits : hits.filter((hit) => !exceptions.has(hit.source));
+}
+
+/**
+ * Tells whether writing a hit would change anything; "HCl↑" is already as it should be.
+ * @param {FormulaHit} hit @returns {boolean}
+ */
+export function wouldChange(hit) {
+  return formulaKey(hit) !== hit.source || hit.segments.some(({ style }) => style !== 'normal');
+}
+
+/**
  * @param {FormulaHit[]} copies @param {number} caretOffset @param {number} amount
  * @returns {FormulaHit[]} The copies closest to the caret, which are the ones just typed.
  */
@@ -53,10 +73,11 @@ const closestToCaret = (copies, caretOffset, amount) =>
  * @param {string} text
  * @param {ReadonlyMap<string, number>} previous Copies per formula at the last check.
  * @param {number} [caretOffset] Where the caret is in the text.
+ * @param {ReadonlySet<string>} [exceptions]
  * @returns {{ toConvert: FormulaHit[], seen: Map<string, number> }}
  */
-export function planAutoConversion(text, previous, caretOffset = text.length) {
-  const hits = findFormulas(text, 'strict');
+export function planAutoConversion(text, previous, caretOffset = text.length, exceptions = NO_EXCEPTIONS) {
+  const hits = findWantedFormulas(text, 'strict', exceptions);
   // Arrows already written count too, so undoing one does not look like a new arrow.
   const writtenArrows = text.match(WRITTEN_ARROW) ?? [];
   const seen = [...hits.map(formulaKey), ...writtenArrows].reduce(
@@ -72,5 +93,5 @@ export function planAutoConversion(text, previous, caretOffset = text.length) {
       ),
     ),
   );
-  return { toConvert: hits.filter((hit) => added.has(hit)), seen };
+  return { toConvert: hits.filter((hit) => added.has(hit) && wouldChange(hit)), seen };
 }

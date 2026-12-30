@@ -66,14 +66,18 @@ export const createFakeDocument = () => {
     return { items, load() {} };
   };
 
+  // Not spread, because that would read the font once instead of keeping it live.
+  const paragraph = () => Object.assign(createRange(0, chars.length), { search });
+
   const context = {
     sync: async () => {},
     document: {
+      body: { paragraphs: { load() {}, get items() { return [paragraph()]; } } },
       getSelection: () => ({
         ...createRange(caret, caret),
         compareLocationWith: () => ({ value: 'Inside' }),
       }),
-      getParagraphByUniqueLocalId: () => ({ ...createRange(0, chars.length), search }),
+      getParagraphByUniqueLocalId: () => paragraph(),
     },
   };
 

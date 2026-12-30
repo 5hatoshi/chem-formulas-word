@@ -24,6 +24,8 @@ Doplněk do Wordu pro Mac i Windows. Vzorce píšeš obyčejně a on je upraví 
 
 - **Automaticky při psaní:** vzorec se upraví po napsání mezery nebo interpunkce. Vypíná se v panelu Domů → Nastavení vzorců.
 - **Ručně:** označ text a stiskni `⌘⇧⌥H` na Macu nebo `Ctrl+Alt+Shift+H` na Windows, případně použij Domů → Upravit vzorce.
+- **Celý dokument:** tlačítko v panelu upraví všechny vzorce v textu i v tabulkách. Hotové nechá být.
+- **Výjimky:** slova zapsaná v panelu se neupravují, dokud neoznačíš jedno z nich a neupravíš ho ručně.
 
 Automatika záměrně nechává být běžný text jako A4, MP3, B2B, B12, SN2 nebo O2 Arena. Když označíš jediný výraz a použiješ zkratku, upraví se i B12.
 
@@ -79,6 +81,7 @@ npm run manifest:dev
 
 - `addin/src/formula.js`: rozpoznání vzorců, bez závislosti na Wordu
 - `addin/src/planner.js`: rozhodnutí, co upravit
+- `addin/src/exceptions.js`: čtení výjimek z panelu
 - `addin/src/word.js`: zápis do dokumentu a automatika
 - `addin/taskpane.*`: panel a registrace zkratky
 - `manifest.xml`, `addin/shortcuts.json`: popis doplňku pro Word

@@ -21,8 +21,15 @@
       <button id="convert-button" type="button">Upravit výběr</button>
       <p class="hint">Zkratka: <kbd id="shortcut-hint"></kbd>. Když není nic vybráno, upraví se aktuální odstavec.</p>
 
+      <button id="convert-document-button" class="secondary" type="button">Upravit celý dokument</button>
+      <p class="hint">Projde celý text včetně tabulek, kromě záhlaví, zápatí a poznámek pod čarou. Hotové vzorce nechá být.</p>
+
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <p id="skipped" class="hint"></p>
+
+      <h2><label for="exceptions">Výjimky</label></h2>
+      <textarea id="exceptions" rows="2" spellcheck="false" placeholder="např. CS2 HB2" aria-describedby="exceptions-hint"></textarea>
+      <p id="exceptions-hint" class="hint">Slova oddělená mezerou, která se nemají upravovat. Záleží na velikosti písmen. Jedno označené slovo můžeš i tak upravit tlačítkem Upravit výběr.</p>
 
       <h2>Příklady</h2>
       <table>

@@ -30,7 +30,7 @@ Co umí:
 - Komplexy včetně ligandů: [Cu(NH3)4]2+ na [Cu(NH₃)₄]²⁺, [Ni(en)3]2+ na [Ni(en)₃]²⁺
 - Šipky rovnic: -> na →, <=> na ⇌, CO2^ na CO₂↑, BaSO4v na BaSO₄↓
 
-Běžný text jako A4, MP3 nebo B2B nechává být. Automatiku lze vypnout v panelu a každou úpravu vrátit pomocí Zpět. V novém dokumentu se automatika spustí po prvním otevření doplňku.
+Starší text upraví najednou tlačítko Upravit celý dokument. Běžný text jako A4, MP3 nebo B2B nechává být a další slova můžeš přidat mezi výjimky. Automatiku lze vypnout v panelu a každou úpravu vrátit pomocí Zpět. V novém dokumentu se automatika spustí po prvním otevření doplňku.
 
 Doplněk je zdarma, nevyžaduje přihlášení a obsah dokumentů nikam neposílá.
 
@@ -47,6 +47,8 @@ No account, sign-in or sample data is needed. The UI is in Czech.
 3. Type `CaCO3 -> CaO + CO2^` followed by a space. Expected: CaCO₃ → CaO + CO₂↑.
 4. Press Undo after a conversion. The formula stays as typed.
 5. Switch automatic conversion off, type `H2O`, select it and click "Upravit výběr" in the task pane. This covers touch-only devices. The ribbon button "Upravit vzorce" does the same. The keyboard shortcut is Ctrl+Alt+Shift+H, or Cmd+Shift+Option+H on Mac.
+
+6. Type a few formulas with automatic conversion off, then click "Upravit celý dokument". All of them are formatted. Words listed under "Výjimky" (exceptions) stay as typed.
 
 The add-in changes the document only to format formulas. Automatic conversion is described in the task pane, can be switched off and can be undone. It sends no data anywhere.
 
