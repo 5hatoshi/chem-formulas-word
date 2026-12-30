@@ -63,7 +63,7 @@ mkdir -p ~/Library/Containers/com.microsoft.Word/Data/Documents/wef && cp manife
 
 ## Zveřejnění změn
 
-Po commitu do `main` nahraje obsah složky `addin` na GitHub Pages tenhle příkaz:
+Po nahrání do `main` spustí GitHub testy, a když projdou, nasadí složku `addin` na GitHub Pages a ověří živou verzi. Postup je v `.github/workflows/deploy.yml`. Ručně jde nasadit takhle:
 
 ```bash
 npm run deploy
