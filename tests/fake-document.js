@@ -52,22 +52,23 @@ export const createFakeDocument = () => {
       replace(start, to, text);
       return createRange(start, start + text.length);
     },
+    search: (query) => search(query, from, to),
     getRange: (location) => (location === 'Start' ? createRange(from, from) : createRange(from, to)),
     expandTo: (other) => createRange(Math.min(from, other.from), Math.max(to, other.to)),
   });
 
-  const search = (query) => {
+  const search = (query, from = 0, to = chars.length) => {
     const wanted = query.replaceAll('^^', '^');
-    const text = textOf(0, chars.length);
+    const text = textOf(from, to);
     let items = [];
     for (let at = text.indexOf(wanted); at !== -1; at = text.indexOf(wanted, at + wanted.length)) {
-      items = [...items, createRange(at, at + wanted.length)];
+      items = [...items, createRange(from + at, from + at + wanted.length)];
     }
     return { items, load() {} };
   };
 
   // Not spread, because that would read the font once instead of keeping it live.
-  const paragraph = () => Object.assign(createRange(0, chars.length), { search });
+  const paragraph = () => createRange(0, chars.length);
 
   const context = {
     sync: async () => {},
@@ -75,6 +76,7 @@ export const createFakeDocument = () => {
       body: { paragraphs: { load() {}, get items() { return [paragraph()]; } } },
       getSelection: () => ({
         ...createRange(caret, caret),
+        paragraphs: { getFirst: paragraph },
         compareLocationWith: () => ({ value: 'Inside' }),
       }),
       getParagraphByUniqueLocalId: () => paragraph(),

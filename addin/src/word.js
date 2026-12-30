@@ -22,10 +22,11 @@ const DEFAULT_POLL_INTERVAL_MS = 0;
 const POLL_QUIET_MS = 3000;
 const ITEM_NOT_FOUND = 'ItemNotFound';
 const CARET = '^';
+const LEADING_NUMBER = /^\d+m?/;
 // Keeps one exchange with Word small enough in a long document.
 const PARAGRAPHS_PER_BATCH = 50;
 const RANGE_PROPERTIES = ['text', 'font/name', 'font/subscript', 'font/superscript'];
-export const ADDIN_VERSION = '1.1.0';
+export const ADDIN_VERSION = '1.2.0';
 
 let reportSkipped = () => {};
 
@@ -79,7 +80,8 @@ const searchAroundCaret = (pieces, text, hit) => {
   const mark = pieces[pieceIndex];
   const tail = hit.source.slice(caretAt - hit.start + 1);
   const tailPiece = tail ? pieces[pieceIndex + 1] : mark;
-  if (!mark || !tailPiece) return null;
+  // A leading caret, as in "^14C", leaves no text before it to search for.
+  if (!mark || !tailPiece || caretAt === hit.start) return null;
 
   const heads = mark.search(hit.source.slice(0, caretAt - hit.start), { matchCase: true });
   const tails = tail ? tailPiece.search(tail, { matchCase: true }) : null;
@@ -165,6 +167,27 @@ const isNotFullyRaised = (range) => range.font.subscript !== true && range.font.
 const isPlain = (range) => range.font.subscript === false && range.font.superscript === false;
 
 /**
+ * Drops finished formulas starting with an isotope. Without its caret, "14CO2" reads as
+ * fourteen molecules, so writing it again would lower the mass number.
+ * @param {any} context @param {LocatedHit[]} located @returns {Promise<LocatedHit[]>}
+ */
+async function dropWrittenIsotopes(context, located) {
+  const checks = located
+    .filter(({ hit, range }) => LEADING_NUMBER.test(hit.source) && !isPlain(range))
+    .map((entry) => ({
+      entry,
+      numbers: entry.range.search(LEADING_NUMBER.exec(entry.hit.source)[0], { matchCase: true }),
+    }));
+  if (checks.length === 0) return located;
+  checks.forEach(({ numbers }) => numbers.load('items/font/superscript'));
+  await context.sync();
+  const written = new Set(
+    checks.filter(({ numbers }) => numbers.items[0]?.font.superscript === true).map(({ entry }) => entry),
+  );
+  return located.filter((entry) => !written.has(entry));
+}
+
+/**
  * Word links the two flags: clearing either one returns the text to the baseline,
  * so the flag being switched on has to be set last.
  * @param {any} range @param {Segment['style']} style
@@ -226,7 +249,8 @@ export async function convertSelection(context, exceptions) {
   if (hits.length === 0) return 0;
 
   const located = await locateHits(context, [{ scope, text: scope.text, hits }]);
-  return writeHits(context, located.filter(({ range }) => isNotFullyRaised(range)));
+  const unfinished = located.filter(({ range }) => isNotFullyRaised(range));
+  return writeHits(context, await dropWrittenIsotopes(context, unfinished));
 }
 
 /**

@@ -6,7 +6,9 @@
  */
 import { findFormulas } from './formula.js';
 
-const WRITTEN_ARROW = /[→⇌↔]/g;
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+// What a formula can look like once written, even in a paragraph not seen before.
+const MAYBE_WRITTEN = /[→⇌↔]|[\p{L}\p{N}()[\]·]*\d[\p{L}\p{N}()[\]·↑↓+−]*/gu;
 const NO_EXCEPTIONS = new Set();
 
 /**
@@ -68,6 +70,23 @@ const closestToCaret = (copies, caretOffset, amount) =>
     .slice(0, Math.max(amount, 0));
 
 /**
+ * Counts copies already written whose text no longer reads as a formula, such as an
+ * arrow or "13C" made from "^13C", so undoing one does not look like a new formula.
+ * @param {string} text @param {string} key @param {FormulaHit[]} hits @returns {number}
+ */
+const countWritten = (text, key, hits) => {
+  const isWord = WORD_CHAR.test(key[0]);
+  let count = 0;
+  for (let at = text.indexOf(key); at !== -1; at = text.indexOf(key, at + key.length)) {
+    const end = at + key.length;
+    const isInsideWord = isWord && (WORD_CHAR.test(text[at - 1] ?? '') || WORD_CHAR.test(text[end] ?? ''));
+    const isInsideHit = hits.some((hit) => at < hit.end && end > hit.start);
+    if (!isInsideWord && !isInsideHit) count += 1;
+  }
+  return count;
+};
+
+/**
  * Picks formulas to convert in a paragraph. Only as many copies convert as were
  * added since last time, so undoing a conversion is not reversed again.
  * @param {string} text
@@ -78,11 +97,11 @@ const closestToCaret = (copies, caretOffset, amount) =>
  */
 export function planAutoConversion(text, previous, caretOffset = text.length, exceptions = NO_EXCEPTIONS) {
   const hits = findWantedFormulas(text, 'strict', exceptions);
-  // Arrows already written count too, so undoing one does not look like a new arrow.
-  const writtenArrows = text.match(WRITTEN_ARROW) ?? [];
-  const seen = [...hits.map(formulaKey), ...writtenArrows].reduce(
-    (counts, key) => new Map(counts).set(key, (counts.get(key) ?? 0) + 1),
-    new Map(),
+  const hitKeys = hits.map(formulaKey);
+  const seen = new Map(
+    [...new Set([...hitKeys, ...previous.keys(), ...(text.match(MAYBE_WRITTEN) ?? [])])]
+      .map((key) => [key, hitKeys.filter((other) => other === key).length + countWritten(text, key, hits)])
+      .filter(([, count]) => count > 0),
   );
   const added = new Set(
     [...seen].flatMap(([key, count]) =>

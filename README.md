@@ -19,6 +19,11 @@ Doplněk do Wordu pro Mac i Windows. Vzorce píšeš obyčejně a on je upraví 
 | `<->` | ↔ |
 | `CO2^` | CO₂↑ |
 | `BaSO4v` | BaSO₄↓ |
+| `3e-` | 3e⁻ |
+| `235U` nebo `^13C` | ²³⁵U, ¹³C |
+| `H2^18O` | H₂¹⁸O |
+
+Bez stříšky se samy upraví jen známé izotopy jako 14C, 60Co, 131I nebo 235U, protože třeba 13C může být učebna. Skupenství (aq), (s), (l) a (g) zůstává obyčejným písmem.
 
 ## Používání
 
@@ -80,6 +85,7 @@ npm run manifest:dev
 ## Struktura
 
 - `addin/src/formula.js`: rozpoznání vzorců, bez závislosti na Wordu
+- `addin/src/elements.js`, `addin/src/isotope.js`: značky prvků a rozpoznání izotopů
 - `addin/src/planner.js`: rozhodnutí, co upravit
 - `addin/src/exceptions.js`: čtení výjimek z panelu
 - `addin/src/word.js`: zápis do dokumentu a automatika

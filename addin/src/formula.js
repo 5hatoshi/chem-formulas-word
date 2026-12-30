@@ -6,17 +6,12 @@
  * @typedef {{ text: string, style: SegmentStyle }} Segment
  * @typedef {{ start: number, end: number, source: string, segments: Segment[] }} FormulaHit
  * @typedef {'strict' | 'lenient'} Mode
- * @typedef {{ kind: 'element' | 'ligand' | 'group' | 'complex', symbol: string, digits: string, inner?: Unit[] }} Unit
+ * @typedef {{ kind: 'element' | 'ligand' | 'group' | 'complex', symbol: string, digits: string, inner?: Unit[], mass?: string }} Unit
  * @typedef {{ isBracket: boolean, isParenthesis: boolean, isComplex: boolean }} Scope
  * @typedef {{ end: number, segments: Segment[], units: Unit[], sign: string, coefficient: string, isExplicitCharge?: boolean, isDoubledCharge?: boolean }} Part
  */
-
-const ELEMENTS = new Set(
-  ('H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr ' +
-    'Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm ' +
-    'Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No ' +
-    'Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og').split(' '),
-);
+import { ELEMENTS } from './elements.js';
+import { hasPlausibleMass, readBareIsotope, readMarkedMass } from './isotope.js';
 
 /** Everyday tokens that happen to parse as formulas; never converted automatically. */
 const NON_CHEMICAL_TOKENS = new Set(
@@ -163,13 +158,19 @@ const parseUnit = (text, pos, scope) => {
   if (text[pos] === '(' || text[pos] === '[') return parseBracket(text, pos, scope);
   const ligand = parseLigand(text, pos, scope);
   if (ligand !== null) return ligand;
-  const symbol = readSymbol(text, pos, scope);
-  if (symbol === null) return null;
-  const digits = readCount(text, pos + symbol.length);
+  const mass = readMarkedMass(text, pos);
+  const symbolAt = mass ? pos + 1 + mass.length : pos;
+  const symbol = readSymbol(text, symbolAt, scope);
+  if (symbol === null || (mass && !hasPlausibleMass(mass, symbol))) return null;
+  const digits = readCount(text, symbolAt + symbol.length);
   return {
-    end: pos + symbol.length + digits.length,
-    segments: [{ text: symbol, style: 'normal' }, ...subscript(digits)],
-    unit: { kind: 'element', symbol, digits },
+    end: symbolAt + symbol.length + digits.length,
+    segments: [
+      ...(mass ? [{ text: mass, style: 'sup' }] : []),
+      { text: symbol, style: 'normal' },
+      ...subscript(digits),
+    ],
+    unit: { kind: 'element', symbol, digits, mass },
   };
 };
 
@@ -353,7 +354,7 @@ const findLoneElement = (units) => {
 /** @param {Part} part @returns {boolean} */
 const isPlausibleSinglePart = (part) => {
   const { units, sign, coefficient, isExplicitCharge, isDoubledCharge } = part;
-  if (isExplicitCharge) return true;
+  if (isExplicitCharge || units.some((unit) => unit.mass)) return true;
   const lone = findLoneElement(units);
   // "C++" is a programming language, while "Ca++" and "SO4--" are ions.
   if (isDoubledCharge) {
@@ -454,6 +455,17 @@ const readElectron = (text, pos) => {
 };
 
 /**
+ * @param {string} text @param {number} pos @param {Mode} mode @returns {FormulaHit | null}
+ */
+const readIsotope = (text, pos, mode) => {
+  const isotope = readBareIsotope(text, pos, mode);
+  if (isotope === null) return null;
+  const { mass, symbol, source } = isotope;
+  const segments = [{ text: mass, style: 'sup' }, { text: symbol, style: 'normal' }];
+  return { start: pos, end: pos + source.length, source, segments };
+};
+
+/**
  * Lists the spans of URLs and e-mail addresses, which must stay as written.
  * @param {string} text @returns {Array<[number, number]>}
  */
@@ -482,10 +494,11 @@ export function findFormulas(text, mode = 'strict') {
     }
 
     const isWordStart = pos === 0 || !WORD_CHAR.test(text[pos - 1]);
-    const electron = isWordStart && !isProtected(pos) ? readElectron(text, pos) : null;
-    if (electron !== null) {
-      hits = [...hits, electron];
-      pos = electron.end;
+    const particle =
+      isWordStart && !isProtected(pos) ? (readElectron(text, pos) ?? readIsotope(text, pos, mode)) : null;
+    if (particle !== null) {
+      hits = [...hits, particle];
+      pos = particle.end;
       continue;
     }
 

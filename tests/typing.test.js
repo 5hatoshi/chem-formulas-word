@@ -39,6 +39,8 @@ describe('typing a line letter by letter', () => {
     ['SO42- a Ca2+ ', 'SO_4_^2−^ a Ca^2+^ '],
     ['H2O a H2 a H2O ', 'H_2_O a H_2_ a H_2_O '],
     ['FFP2 a IP65 ', 'FFP2 a IP65 '],
+    ['235U a ^13C ', '^235^U a ^13^C '],
+    ['H2^18O a ^14CO2 ', 'H_2_^18^O a ^14^CO_2_ '],
   ])('"%s"', async (typed, expected) => {
     const typing = createTyping();
     await typing.type(typed);
@@ -47,7 +49,7 @@ describe('typing a line letter by letter', () => {
 });
 
 describe('undo after typing', () => {
-  test.each(['H2O ', 'A -> B', 'A <=> B', 'CO2^ ', 'BaSO4v ', 'SO42- '])(
+  test.each(['H2O ', 'A -> B', 'A <=> B', 'CO2^ ', 'BaSO4v ', 'SO42- ', '235U ', '^13C ', '^14CO2 ', 'H2^18O '])(
     'leaves "%s" as typed',
     async (typed) => {
       const typing = createTyping();

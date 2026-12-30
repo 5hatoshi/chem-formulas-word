@@ -64,9 +64,9 @@ describe('convertDocument', () => {
 });
 
 describe('automatic conversion after the whole document was converted', () => {
-  test('does not write finished formulas again, nor after undo', async () => {
+  test.each(['H2O a CO2^ -> HCl ', '^13C a H2^18O a 235U '])('leaves "%s" alone, also after undo', async (typed) => {
     const doc = createFakeDocument();
-    doc.type('H2O a CO2^ -> HCl ');
+    doc.type(typed);
     await doc.edit((context) => convertDocument(context));
     const converted = doc.render();
 
@@ -77,7 +77,7 @@ describe('automatic conversion after the whole document was converted', () => {
     doc.undo();
     const afterUndo = await convertParagraph(doc.context, 'p1', first.seen);
     expect(afterUndo.converted).toBe(0);
-    expect(doc.render()).toBe('H2O a CO2^ -> HCl ');
+    expect(doc.render()).toBe(typed);
   });
 
   test('leaves exceptions alone while typing', async () => {

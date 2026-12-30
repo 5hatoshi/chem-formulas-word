@@ -29,6 +29,7 @@ Co umí:
 - Organické sloučeniny a obecné vzorce: CH3COOH na CH₃COOH, CnH2n+2 na CₙH₂ₙ₊₂
 - Komplexy včetně ligandů: [Cu(NH3)4]2+ na [Cu(NH₃)₄]²⁺, [Ni(en)3]2+ na [Ni(en)₃]²⁺
 - Šipky rovnic: -> na →, <=> na ⇌, CO2^ na CO₂↑, BaSO4v na BaSO₄↓
+- Izotopy: 235U na ²³⁵U, ^13C na ¹³C
 
 Starší text upraví najednou tlačítko Upravit celý dokument. Běžný text jako A4, MP3 nebo B2B nechává být a další slova můžeš přidat mezi výjimky. Automatiku lze vypnout v panelu a každou úpravu vrátit pomocí Zpět. V novém dokumentu se automatika spustí po prvním otevření doplňku.
 
