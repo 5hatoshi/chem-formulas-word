@@ -6,6 +6,8 @@
  */
 import { findFormulas } from './formula.js';
 
+const WRITTEN_ARROW = /[→⇌↔]/g;
+
 /**
  * Word's search returns every raw match, so "H2" also matches inside "H2O".
  * This gives the position of the wanted match among those results.
@@ -55,10 +57,12 @@ const closestToCaret = (copies, caretOffset, amount) =>
  */
 export function planAutoConversion(text, previous, caretOffset = text.length) {
   const hits = findFormulas(text, 'strict');
-  const seen = hits.reduce((counts, hit) => {
-    const key = formulaKey(hit);
-    return new Map(counts).set(key, (counts.get(key) ?? 0) + 1);
-  }, new Map());
+  // Arrows already written count too, so undoing one does not look like a new arrow.
+  const writtenArrows = text.match(WRITTEN_ARROW) ?? [];
+  const seen = [...hits.map(formulaKey), ...writtenArrows].reduce(
+    (counts, key) => new Map(counts).set(key, (counts.get(key) ?? 0) + 1),
+    new Map(),
+  );
   const added = new Set(
     [...seen].flatMap(([key, count]) =>
       closestToCaret(

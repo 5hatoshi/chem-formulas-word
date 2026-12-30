@@ -68,3 +68,27 @@ describe('planAutoConversion', () => {
     expect(toConvert).toHaveLength(1);
   });
 });
+
+describe('undo of a conversion that changes the text', () => {
+  test.each([
+    ['A -> B ', 'A → B '],
+    ['A <=> B ', 'A ⇌ B '],
+    ['CO2^ ', 'CO2↑ '],
+    ['BaSO4v ', 'BaSO4↓ '],
+    ['CaCO3 -> CaO + CO2^ ', 'CaCO3 → CaO + CO2↑ '],
+  ])('"%s" is written once and stays as typed after undo', (typed, converted) => {
+    const first = planAutoConversion(typed, new Map());
+    const afterWrite = planAutoConversion(converted, first.seen);
+    const afterUndo = planAutoConversion(typed, afterWrite.seen);
+
+    expect(first.toConvert.length).toBeGreaterThan(0);
+    expect(afterWrite.toConvert).toEqual([]);
+    expect(afterUndo.toConvert).toEqual([]);
+  });
+
+  test('converts a second arrow next to one already converted', () => {
+    const { seen } = planAutoConversion('A → B ', new Map());
+    const { toConvert } = planAutoConversion('A → B -> C ', seen);
+    expect(toConvert.map((hit) => hit.source)).toEqual(['->']);
+  });
+});

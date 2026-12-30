@@ -458,6 +458,21 @@ describe('convertParagraph', () => {
     expect(seen.get('H2')).toBe(1);
   });
 
+  test('tries a formula again when the text changed before Word searched it', async () => {
+    const tooMany = createFakeContext({
+      text: 'H2O ',
+      matches: { H2O: [createFakeRange('H2O'), createFakeRange('H2O')] },
+    });
+    const first = await convertParagraph(tooMany, 'p1', new Map());
+
+    const settled = createFakeContext({ text: 'H2O H2O ', matches: { H2O: [createFakeRange('H2O'), createFakeRange('H2O')] } });
+    const second = await convertParagraph(settled, 'p1', first.seen);
+
+    expect(first.converted).toBe(0);
+    expect(first.seen.has('H2O')).toBe(false);
+    expect(second.converted).toBe(2);
+  });
+
   test('rewrites a formula that grew out of an already converted part', async () => {
     const log = [];
     const context = createFakeContext({

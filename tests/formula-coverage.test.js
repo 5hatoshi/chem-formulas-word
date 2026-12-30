@@ -196,3 +196,31 @@ describe('gas and precipitate arrows', () => {
     },
   );
 });
+
+describe('electrons and peroxide', () => {
+  test.each([
+    ['Fe3+ + 3e- -> Fe', 'Fe^3+^ | 3e^−^ | →'],
+    ['Cu -> Cu2+ + 2 e-', '→ | Cu^2+^ | e^−^'],
+    ['Ag+ + e- -> Ag', 'Ag^+^ | e^−^ | →'],
+    ['O22-', 'O_2_^2−^'],
+  ])('%s', (text, expected) => {
+    expect(render(text)).toBe(expected);
+  });
+
+  test.each(['e-mail', '3 e-maily', 'e- a m-learning', '2e-5', 'tričko-', 'e'])('leaves "%s" alone', (text) => {
+    expect(render(text)).toBe('');
+  });
+});
+
+describe('everyday codes that parse as formulas', () => {
+  test.each(['FFP2', 'IP65', 'PIN1', 'CS50', 'PN16', 'UNO2', 'KFC2', 'OSN2', 'PSC2', 'SOS2', 'CV2'])(
+    'leaves "%s" alone',
+    (text) => {
+      expect(render(text)).toBe('');
+    },
+  );
+
+  test.each([['CS2', 'CS_2_'], ['P3N5', 'P_3_N_5_'], ['IF7', 'IF_7_']])('still converts %s', (text, expected) => {
+    expect(render(text)).toBe(expected);
+  });
+});

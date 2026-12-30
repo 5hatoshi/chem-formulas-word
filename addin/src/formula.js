@@ -24,6 +24,9 @@ const NON_CHEMICAL_TOKENS = new Set(
     'IOS14 IOS15 IOS16 IOS17 IOS18 OS2 PC2 PC3 PC4 PC5 SP1 SP2 HIV1 HIV2 SN1 SN2 H1N1 H3N2 H5N1 H5N8 H7N9 OSx H2Ox').split(' '),
 );
 
+/** Families of everyday codes: respirators, ingress protection, pipe pressure, courses... */
+const NON_CHEMICAL_CODE = /^(?:(?:CS|IP|PN)\d{2}|(?:FFP|PIN|KFC|UNO|OSN|PSC|SOS|CV)\d)$/;
+
 const ELEMENT_MOLECULES = new Set(
   ['H2', 'D2', 'N2', 'O2', 'O3', 'F2', 'Cl2', 'Br2', 'I2', 'P2', 'P4', 'As4', 'S8', 'Se8', 'C60', 'C70'],
 );
@@ -64,7 +67,9 @@ const LOWERCASE = /\p{Ll}/u;
 const WORD_CHAR = /[\p{L}\p{N}_]/u;
 const CHARGE_SIGNS = new Set(['+', '-', '−', '–']);
 const NOT_AFTER_CHARGE = /[\p{L}\p{N}_>=+\-−–]/u;
-const COEFFICIENT = /^\d+(?:[.,/]\d+)?(?=[A-Z([])/;
+const ELECTRON = /^(\d*)e[-−–]/;
+const BEFORE_ELECTRON = /(?:\d|\+)\s*$/;
+const COEFFICIENT =/^\d+(?:[.,/]\d+)?(?=[A-Z([])/;
 const HYDRATE_COEFFICIENT = /^(?:\d+(?:[.,/]\d+)?|[nxy])(?=[A-Z([])/;
 const SPACED_SEPARATOR = /^\s+([.*·×x])\s+/;
 const TIGHT_SEPARATOR = /^[.*·×]/;
@@ -364,8 +369,9 @@ const isPlausibleSinglePart = (part) => {
     return COMMON_IONS_WITHOUT_DIGITS.has(name + sign) || (name === 'I' && coefficient !== '');
   }
   if (lone !== null) {
-    // Only Hg22+ has both a count and a charge; "W10+" is more likely a name.
-    if (lone.digits.length > 1 && lone.symbol !== 'Hg') return false;
+    // Only Hg22+ and O22- have both a count and a charge; "W10+" is more likely a name.
+    const isPeroxide = lone.symbol === 'O' && lone.digits === '22';
+    if (lone.digits.length > 1 && lone.symbol !== 'Hg' && !isPeroxide) return false;
     return (sign === '+' ? METALS : COMMON_ANIONS).has(lone.symbol);
   }
   return true;
@@ -377,7 +383,7 @@ const isPlausibleSinglePart = (part) => {
  * @returns {boolean}
  */
 const isPlausibleInProse = (source, parts, segments) => {
-  if (NON_CHEMICAL_TOKENS.has(source)) return false;
+  if (NON_CHEMICAL_TOKENS.has(source) || NON_CHEMICAL_CODE.test(source)) return false;
   const hasDeuterium = DEUTERIUM.test(source.replace(LIGAND_NAMES_WITH_D, ''));
   if (hasDeuterium && !DEUTERATED.has(source)) return false;
   const hasLongCount = segments.some(
@@ -416,11 +422,13 @@ const readReactionArrow = (text, pos) => {
 /**
  * Reads the mark for a gas (^) or a precipitate (v) glued to a formula. Without a
  * count or two elements it is likely a word; "v" also needs a two-letter element,
- * because "Cv." and "Sv." are common abbreviations.
+ * because "Cv." and "Sv." are common abbreviations. An arrow already written is read
+ * too, so the formula stays the same one before and after its conversion.
  * @param {string} text @param {number} pos @param {Part[]} parts @returns {string | null}
  */
 const readPhaseArrow = (text, pos, parts) => {
   const mark = text[pos];
+  if (mark === '↑' || mark === '↓') return mark;
   if (mark !== '^' && mark !== 'v') return null;
   const after = text[pos + 1] ?? '';
   if (WORD_CHAR.test(after) || CHARGE_SIGNS.has(after)) return null;
@@ -429,6 +437,20 @@ const readPhaseArrow = (text, pos, parts) => {
   if (mark === '^') return hasCount || units.length > 1 ? '↑' : null;
   const hasLongSymbol = units.some((unit) => unit.symbol.length === 2);
   return hasCount || (units.length > 1 && hasLongSymbol) ? '↓' : null;
+};
+
+/**
+ * Reads an electron, as in "3e-" or "+ e-". Without a count or a plus before it,
+ * "e-" is more likely the start of a word.
+ * @param {string} text @param {number} pos @returns {FormulaHit | null}
+ */
+const readElectron = (text, pos) => {
+  const match = ELECTRON.exec(text.slice(pos));
+  if (match === null || NOT_AFTER_CHARGE.test(text[pos + match[0].length] ?? ' ')) return null;
+  const [source, count] = match;
+  if (!count && !BEFORE_ELECTRON.test(text.slice(0, pos))) return null;
+  const segments = [{ text: `${count}e`, style: 'normal' }, { text: MINUS, style: 'sup' }];
+  return { start: pos, end: pos + source.length, source, segments };
 };
 
 /**
@@ -460,6 +482,13 @@ export function findFormulas(text, mode = 'strict') {
     }
 
     const isWordStart = pos === 0 || !WORD_CHAR.test(text[pos - 1]);
+    const electron = isWordStart && !isProtected(pos) ? readElectron(text, pos) : null;
+    if (electron !== null) {
+      hits = [...hits, electron];
+      pos = electron.end;
+      continue;
+    }
+
     const parsed = isWordStart && !isProtected(pos) ? parseFormula(text, pos) : null;
     const phaseArrow = parsed === null ? null : readPhaseArrow(text, parsed.end, parsed.parts);
     const tokenEnd = parsed === null ? pos : parsed.end + (phaseArrow ? 1 : 0);

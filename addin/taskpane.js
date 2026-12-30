@@ -41,6 +41,7 @@ const reportError = (error) => {
 };
 
 const reportConverted = (count) => {
+  if (count > 0) document.getElementById('skipped').textContent = '';
   setStatus(count > 0 ? `Upraveno vzorců: ${count}` : 'Nenašel jsem žádný vzorec k úpravě.');
 };
 
@@ -76,11 +77,11 @@ const stopAutoConversion = async () => {
   converter.stop();
   if (eventHandlers.length === 0) return;
   const handlers = eventHandlers;
-  eventHandlers = [];
   await Word.run(handlers[0].context, async (context) => {
     handlers.forEach((handler) => handler.remove());
     await context.sync();
   });
+  eventHandlers = [];
 };
 
 const setAutoConversion = async (isEnabled) => {
@@ -90,6 +91,7 @@ const setAutoConversion = async (isEnabled) => {
     setStatus(isEnabled ? 'Automatická úprava je zapnutá.' : 'Automatická úprava je vypnutá.');
   } catch (error) {
     console.error('Automatickou úpravu se nepodařilo přepnout', error);
+    document.getElementById('auto-toggle').checked = !isEnabled;
     setStatus('Automatickou úpravu se nepodařilo přepnout.', 'error');
   }
 };
