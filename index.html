@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chemické vzorce pro Word: instalace</title>
+    <meta name="description" content="Doplněk do Wordu, který při psaní mění H2SO4 na H₂SO₄. Zdarma pro Mac, Windows a Word na webu." />
+    <link rel="icon" href="assets/icon-32.png" />
+    <link rel="stylesheet" href="taskpane.css" />
+    <link rel="stylesheet" href="install.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Chemické vzorce pro Word</h1>
+      <p>Napíšeš H2SO4 a dostaneš H<sub>2</sub>SO<sub>4</sub>. Doplněk upravuje vzorce, náboje i šipky rovnic přímo při psaní. Je zdarma, bez přihlášení a obsah dokumentů nikam neposílá.</p>
+
+      <ul class="jump">
+        <li><a href="#web">Word na webu</a></li>
+        <li><a href="#mac">Mac</a></li>
+        <li><a href="#windows">Windows</a></li>
+        <li><a href="#skola">Škola nebo firma</a></li>
+      </ul>
+
+      <p><a class="download" href="manifest.xml" download="chem-formulas-word.xml">Stáhnout soubor doplňku</a></p>
+      <p class="hint">Malý soubor XML, který Wordu říká, odkud doplněk načíst. Nic se z něj nespouští. Doplněk se pak aktualizuje sám.</p>
+
+      <h2 id="web">Word na webu</h2>
+      <p>Nejrychlejší způsob, funguje na každém počítači.</p>
+      <ol>
+        <li>Stáhni soubor doplňku tlačítkem nahoře.</li>
+        <li>Otevři dokument na <a href="https://word.cloud.microsoft">word.cloud.microsoft</a>.</li>
+        <li>Zvol <strong>Domů → Doplňky → Další nastavení</strong> a pak <strong>Nahrát můj doplněk</strong>.</li>
+        <li>Vyber stažený soubor a potvrď nahrání.</li>
+      </ol>
+      <p class="hint">Word si doplněk pamatuje jen v tomto prohlížeči. Po vymazání jeho dat nebo v jiném prohlížeči ho nahraj znovu.</p>
+
+      <h2 id="mac">Mac</h2>
+      <ol>
+        <li>Otevři aplikaci Terminál, vlož tento příkaz a stiskni Enter. Soubor doplňku stáhne na správné místo.
+          <pre class="command" id="mac-command" tabindex="0">mkdir -p ~/Library/Containers/com.microsoft.Word/Data/Documents/wef &amp;&amp; curl -fsSL https://5hatoshi.github.io/chem-formulas-word/manifest.xml -o ~/Library/Containers/com.microsoft.Word/Data/Documents/wef/chem-formulas-word.xml</pre>
+          <button class="copy" id="copy-button" type="button">Zkopírovat příkaz</button> <span id="copy-status" role="status"></span></li>
+        <li>Když se macOS zeptá, jestli má Terminál přístup k datům jiných aplikací, povol ho.</li>
+        <li>Ukonči Word pomocí ⌘Q, znovu ho spusť a otevři dokument.</li>
+        <li>Zvol <strong>Domů → Doplňky</strong> a vyber <strong>Chemické vzorce</strong>.</li>
+      </ol>
+      <p>Bez Terminálu: stáhni soubor tlačítkem nahoře, ve Finderu stiskni ⌘⇧G, zadej <code>~/Library/Containers/com.microsoft.Word/Data/Documents</code>, vytvoř tam složku <code>wef</code>, pokud chybí, a soubor do ní přesuň.</p>
+
+      <h2 id="windows">Windows</h2>
+      <p>Pokud ti stačí Word v prohlížeči, použij jednodušší postup pro <a href="#web">Word na webu</a>. Pro nainstalovaný Word je potřeba sdílená složka:</p>
+      <ol>
+        <li>Vytvoř složku, například <code>Doplnky</code>, a přesuň do ní stažený soubor.</li>
+        <li>Klikni na složku pravým tlačítkem, zvol <strong>Vlastnosti → Sdílení → Sdílet</strong>, nech tam jen sebe a potvrď. Opiš si síťovou cestu, vypadá jako <code>\\POCITAC\Doplnky</code>.</li>
+        <li>Ve Wordu otevři <strong>Soubor → Možnosti → Centrum zabezpečení → Nastavení Centra zabezpečení → Katalogy důvěryhodných doplňků</strong>.</li>
+        <li>Vlož cestu do pole pro adresu katalogu, přidej ji, zaškrtni <strong>Zobrazit v nabídce</strong> a potvrď.</li>
+        <li>Zavři a znovu spusť Word.</li>
+        <li>Zvol <strong>Domů → Doplňky → Upřesnit</strong>, nahoře <strong>Sdílená složka</strong>, vyber <strong>Chemické vzorce</strong> a přidej je.</li>
+      </ol>
+
+      <h2 id="skola">Škola nebo firma</h2>
+      <p>Správce Microsoft 365 může doplněk přidat všem najednou. V centru pro správu otevře <strong>Nastavení → Integrované aplikace</strong>, nahraje vlastní aplikaci typu doplněk Office a použije soubor z této stránky nebo adresu <code>https://5hatoshi.github.io/chem-formulas-word/manifest.xml</code>.</p>
+
+      <h2>První použití</h2>
+      <p>Na kartě Domů přibude skupina <strong>Chemie</strong>. Napiš H2SO4 a mezeru, asi za sekundu se vzorec upraví. Automatiku, výjimky a úpravu celého dokumentu najdeš v <strong>Nastavení vzorců</strong>.</p>
+
+      <h2>Odebrání</h2>
+      <p>Na Macu smaž soubor <code>chem-formulas-word.xml</code> ze složky <code>wef</code> a restartuj Word. Na Windows odeber katalog v Centru zabezpečení. Pokud se doplněk ukazuje dál, <a href="https://learn.microsoft.com/office/dev/add-ins/testing/clear-cache">vymaž mezipaměť Office</a>.</p>
+
+      <h2>Dobré vědět</h2>
+      <p>Doplněk není v obchodě Microsoftu a Microsoft ho nekontroloval. Ruční instalaci Microsoft určuje hlavně pro zkoušení doplňků. Zdrojový kód je veřejný na <a href="https://github.com/5hatoshi/chem-formulas-word">GitHubu</a>.</p>
+      <p><a href="support.html">Podpora</a> · <a href="privacy.html">Soukromí</a></p>
+    </main>
+    <script>
+      document.getElementById('copy-button').addEventListener('click', async () => {
+        const status = document.getElementById('copy-status');
+        try {
+          await navigator.clipboard.writeText(document.getElementById('mac-command').textContent);
+          status.textContent = 'Zkopírováno.';
+        } catch {
+          status.textContent = 'Nepodařilo se, označ příkaz a zkopíruj ho ručně.';
+        }
+      });
+    </script>
+  </body>
+</html>
