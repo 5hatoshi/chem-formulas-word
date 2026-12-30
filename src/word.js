@@ -4,9 +4,16 @@
  * @typedef {import('./formula.js').FormulaHit} FormulaHit
  * @typedef {import('./formula.js').Segment} Segment
  * @typedef {{ hit: FormulaHit, range: any }} LocatedHit
+ * @typedef {{ scope: any, text: string, hits: FormulaHit[] }} Job Formulas to find in one part of the document.
  */
-import { findFormulas } from './formula.js';
-import { chooseMode, formulaKey, occurrenceIndex, planAutoConversion } from './planner.js';
+import {
+  chooseMode,
+  findWantedFormulas,
+  formulaKey,
+  occurrenceIndex,
+  planAutoConversion,
+  wouldChange,
+} from './planner.js';
 
 const CARET_OUTSIDE_PARAGRAPH = new Set(['Before', 'After', 'AdjacentBefore', 'AdjacentAfter']);
 const DEFAULT_DELAY_MS = 0;
@@ -15,8 +22,10 @@ const DEFAULT_POLL_INTERVAL_MS = 0;
 const POLL_QUIET_MS = 3000;
 const ITEM_NOT_FOUND = 'ItemNotFound';
 const CARET = '^';
+// Keeps one exchange with Word small enough in a long document.
+const PARAGRAPHS_PER_BATCH = 50;
 const RANGE_PROPERTIES = ['text', 'font/name', 'font/subscript', 'font/superscript'];
-export const ADDIN_VERSION = '1.0.5';
+export const ADDIN_VERSION = '1.1.0';
 
 let reportSkipped = () => {};
 
@@ -29,26 +38,31 @@ export const onFormulaSkipped = (listener) => {
 };
 
 /**
- * Finds the Word range of each hit, with its font, in one round trip. A caret is
+ * Finds the Word range of each hit, with its font, in one round trip for all jobs. A caret is
  * written as "^^", because it is special in a Word search. A token whose match count
  * differs from the text (fields, hidden text) is skipped, because its matches can't
  * be told apart.
- * @param {any} context @param {any} scope @param {string} text @param {FormulaHit[]} hits
- * @returns {Promise<LocatedHit[]>}
+ * @param {any} context @param {Job[]} jobs
+ * @returns {Promise<LocatedHit[][]>} The hits found, for each job.
  */
-async function locateBySearch(context, scope, text, hits) {
-  const sources = [...new Set(hits.map((hit) => hit.source))];
-  const searches = new Map(
-    sources.map((source) => [source, scope.search(source.replaceAll(CARET, '^^'), { matchCase: true })]),
-  );
-  searches.forEach((results) => results.load(RANGE_PROPERTIES.map((name) => `items/${name}`).join(',')));
+async function locateBySearch(context, jobs) {
+  const searchesPerJob = jobs.map(({ scope, hits }) => {
+    const sources = [...new Set(hits.map((hit) => hit.source))];
+    return new Map(
+      sources.map((source) => [source, scope.search(source.replaceAll(CARET, '^^'), { matchCase: true })]),
+    );
+  });
+  const properties = RANGE_PROPERTIES.map((name) => `items/${name}`).join(',');
+  searchesPerJob.forEach((searches) => searches.forEach((results) => results.load(properties)));
   await context.sync();
 
-  return hits.flatMap((hit) => {
-    const { items } = searches.get(hit.source);
-    if (items.length !== occurrenceIndex(text, hit.source, text.length)) return [];
-    return [{ hit, range: items[occurrenceIndex(text, hit.source, hit.start)] }];
-  });
+  return jobs.map(({ text, hits }, index) =>
+    hits.flatMap((hit) => {
+      const { items } = searchesPerJob[index].get(hit.source);
+      if (items.length !== occurrenceIndex(text, hit.source, text.length)) return [];
+      return [{ hit, range: items[occurrenceIndex(text, hit.source, hit.start)] }];
+    }),
+  );
 }
 
 /**
@@ -99,12 +113,12 @@ async function locateCaretHits(context, scope, text, hits) {
 }
 
 /**
- * @param {any} context @param {any} scope @param {string} text @param {FormulaHit[]} hits
- * @returns {Promise<LocatedHit[]>} The hits Word could find, in the order of the text.
- *   A range holding anything but the formula is dropped, because writing would erase it.
+ * Tries the hits a search missed in another way and drops the unusable ones.
+ * A range holding anything but the formula is dropped, because writing would erase it.
+ * @param {any} context @param {Job} job @param {LocatedHit[]} bySearch
+ * @returns {Promise<LocatedHit[]>} In the order of the text.
  */
-async function locateHits(context, scope, text, hits) {
-  const bySearch = hits.length > 0 ? await locateBySearch(context, scope, text, hits) : [];
+async function completeJob(context, { scope, text, hits }, bySearch) {
   const isFound = (hit) => bySearch.some((entry) => entry.hit === hit);
   const missing = hits.filter((hit) => !isFound(hit) && hit.source.includes(CARET));
   const located = [
@@ -122,11 +136,33 @@ async function locateHits(context, scope, text, hits) {
 }
 
 /**
+ * @param {any} context @param {Job[]} jobs In the order of the document.
+ * @returns {Promise<LocatedHit[]>} The hits Word could find, in the order of the document.
+ */
+async function locateHits(context, jobs) {
+  const wanted = jobs.filter(({ hits }) => hits.length > 0);
+  if (wanted.length === 0) return [];
+  const bySearch = await locateBySearch(context, wanted);
+  let located = [];
+  for (const [index, job] of wanted.entries()) {
+    located = [...located, ...(await completeJob(context, job, bySearch[index]))];
+  }
+  return located;
+}
+
+/**
  * Word reports null for mixed text. A new formula can be mixed when an earlier part
  * was converted before the rest was typed, as with CuSO4 and then CuSO4.5H2O.
  * @param {any} range @returns {boolean} False only when all of the text is raised.
  */
 const isNotFullyRaised = (range) => range.font.subscript !== true && range.font.superscript !== true;
+
+/**
+ * Tells untouched text from text that holds an index already, so a finished formula
+ * is not written again.
+ * @param {any} range @returns {boolean}
+ */
+const isPlain = (range) => range.font.subscript === false && range.font.superscript === false;
 
 /**
  * Word links the two flags: clearing either one returns the text to the baseline,
@@ -170,9 +206,10 @@ async function writeHits(context, located) {
 
 /**
  * Converts the selection, or the current paragraph when nothing is selected.
- * @param {any} context @returns {Promise<number>} How many formulas changed.
+ * @param {any} context @param {ReadonlySet<string>} [exceptions]
+ * @returns {Promise<number>} How many formulas changed.
  */
-export async function convertSelection(context) {
+export async function convertSelection(context, exceptions) {
   const selection = context.document.getSelection();
   selection.load('text');
   await context.sync();
@@ -185,20 +222,53 @@ export async function convertSelection(context) {
   }
 
   const mode = isEmpty ? 'strict' : chooseMode(selection.text);
-  const hits = findFormulas(scope.text, mode);
+  const hits = findWantedFormulas(scope.text, mode, exceptions).filter(wouldChange);
   if (hits.length === 0) return 0;
 
-  const located = await locateHits(context, scope, scope.text, hits);
+  const located = await locateHits(context, [{ scope, text: scope.text, hits }]);
   return writeHits(context, located.filter(({ range }) => isNotFullyRaised(range)));
+}
+
+/**
+ * Converts the whole document body, tables included. Formulas that already hold an
+ * index are left alone, so running it again changes nothing.
+ * @param {any} context @param {ReadonlySet<string>} [exceptions]
+ * @returns {Promise<number>} How many formulas changed.
+ */
+export async function convertDocument(context, exceptions) {
+  const { paragraphs } = context.document.body;
+  paragraphs.load('items/text');
+  await context.sync();
+
+  const jobs = paragraphs.items
+    .map((scope) => {
+      const hits = findWantedFormulas(scope.text, 'strict', exceptions).filter(wouldChange);
+      return { scope, text: scope.text, hits };
+    })
+    .filter(({ hits }) => hits.length > 0);
+
+  let converted = 0;
+  for (let start = 0; start < jobs.length; start += PARAGRAPHS_PER_BATCH) {
+    const located = await locateHits(context, jobs.slice(start, start + PARAGRAPHS_PER_BATCH));
+    converted += await writeHits(context, located.filter(({ range }) => isPlain(range)));
+  }
+  return converted;
 }
 
 /**
  * Converts formulas typed in a paragraph, leaving any the caret is still touching.
  * @param {any} context @param {string} paragraphId
  * @param {ReadonlyMap<string, number>} previousSeen
+ * @param {{ exceptions?: ReadonlySet<string>, isFirstLook?: boolean }} [options] On the first
+ *   look at a paragraph, partly raised formulas are finished ones, not ones being typed.
  * @returns {Promise<{ converted: number, seen: Map<string, number> }>}
  */
-export async function convertParagraph(context, paragraphId, previousSeen) {
+export async function convertParagraph(
+  context,
+  paragraphId,
+  previousSeen,
+  { exceptions, isFirstLook = false } = {},
+) {
   const paragraph = context.document.getParagraphByUniqueLocalId(paragraphId);
   const selection = context.document.getSelection();
   const caretVsParagraph = selection.compareLocationWith(paragraph.getRange('Whole'));
@@ -210,19 +280,17 @@ export async function convertParagraph(context, paragraphId, previousSeen) {
   const { text } = paragraph;
   const isCaretOutside = CARET_OUTSIDE_PARAGRAPH.has(caretVsParagraph.value);
   const caretOffset = isCaretOutside ? text.length : textBeforeCaret.text.length;
-  const { toConvert, seen } = planAutoConversion(text, previousSeen, caretOffset);
+  const { toConvert, seen } = planAutoConversion(text, previousSeen, caretOffset, exceptions);
   if (toConvert.length === 0) return { converted: 0, seen };
 
   const isCaretTouching = (hit) =>
     !isCaretOutside && caretOffset >= hit.start && caretOffset <= hit.end;
 
-  const located = await locateHits(
-    context,
-    paragraph,
-    text,
-    toConvert.filter((hit) => !isCaretTouching(hit)),
-  );
-  const ready = located.filter(({ range }) => isNotFullyRaised(range));
+  const located = await locateHits(context, [
+    { scope: paragraph, text, hits: toConvert.filter((hit) => !isCaretTouching(hit)) },
+  ]);
+  const isUnfinished = isFirstLook ? isPlain : isNotFullyRaised;
+  const ready = located.filter(({ range }) => isUnfinished(range));
   // Fast typing can change the text before Word searches it, so a formula that was not
   // found is tried again. One with a written copy is not: each write raises an event,
   // which would write that copy again without end.
@@ -259,13 +327,14 @@ export async function readActiveParagraph(context) {
  * @param {{ runWord: (task: (context: any) => Promise<void>) => Promise<void>,
  *   readActive: () => Promise<{ id: string, text: string }>,
  *   onError: (error: unknown) => void, onConverted: (count: number) => void,
- *   delayMs?: number, pollIntervalMs?: number }} options
+ *   getExceptions?: () => ReadonlySet<string>, delayMs?: number, pollIntervalMs?: number }} options
  */
 export function createAutoConverter({
   runWord,
   readActive,
   onError,
   onConverted,
+  getExceptions = () => new Set(),
   delayMs = DEFAULT_DELAY_MS,
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
 }) {
@@ -281,7 +350,10 @@ export function createAutoConverter({
     try {
       await runWord(async (context) => {
         const previous = seenByParagraph.get(id) ?? new Map();
-        const { converted, seen } = await convertParagraph(context, id, previous);
+        const { converted, seen } = await convertParagraph(context, id, previous, {
+          exceptions: getExceptions(),
+          isFirstLook: !seenByParagraph.has(id),
+        });
         seenByParagraph = new Map(seenByParagraph).set(id, seen);
         if (converted > 0) onConverted(converted);
       });
