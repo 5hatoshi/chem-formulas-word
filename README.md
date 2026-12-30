@@ -25,6 +25,10 @@ Doplněk do Wordu pro Mac i Windows. Vzorce píšeš obyčejně a on je upraví 
 
 Bez stříšky se samy upraví jen známé izotopy jako 14C, 60Co, 131I nebo 235U, protože třeba 13C může být učebna. Skupenství (aq), (s), (l) a (g) zůstává obyčejným písmem.
 
+## Instalace
+
+Návod pro Word na webu, Mac i Windows: https://5hatoshi.github.io/chem-formulas-word/
+
 ## Používání
 
 - **Automaticky při psaní:** vzorec se upraví po napsání mezery nebo interpunkce. Vypíná se v panelu Domů → Nastavení vzorců.
@@ -65,7 +69,7 @@ npm run dev
 Doplněk běží z `https://5hatoshi.github.io/chem-formulas-word/`, takže lokální server není potřeba. Zkopíruj manifest a restartuj Word:
 
 ```bash
-mkdir -p ~/Library/Containers/com.microsoft.Word/Data/Documents/wef && cp manifest.xml ~/Library/Containers/com.microsoft.Word/Data/Documents/wef/
+mkdir -p ~/Library/Containers/com.microsoft.Word/Data/Documents/wef && cp addin/manifest.xml ~/Library/Containers/com.microsoft.Word/Data/Documents/wef/chem-formulas-word.xml
 ```
 
 ## Zveřejnění změn
@@ -76,7 +80,7 @@ Po nahrání do `main` spustí GitHub testy, a když projdou, nasadí složku `a
 npm run deploy
 ```
 
-Pro vývoj bez zveřejnění vytvoř `manifest.dev.xml`, načti ho do Wordu místo `manifest.xml` a spusť `npm run dev`:
+Pro vývoj bez zveřejnění vytvoř `manifest.dev.xml`, načti ho do Wordu místo `addin/manifest.xml` a spusť `npm run dev`:
 
 ```bash
 npm run manifest:dev
@@ -90,4 +94,5 @@ npm run manifest:dev
 - `addin/src/exceptions.js`: čtení výjimek z panelu
 - `addin/src/word.js`: zápis do dokumentu a automatika
 - `addin/taskpane.*`: panel a registrace zkratky
-- `manifest.xml`, `addin/shortcuts.json`: popis doplňku pro Word
+- `addin/manifest.xml`, `addin/shortcuts.json`: popis doplňku pro Word
+- `addin/index.html`: instalační stránka

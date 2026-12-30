@@ -1,5 +1,7 @@
 # Odeslání na Microsoft Marketplace
 
+Odloženo: Microsoft pro doplňky Office přijímá jen registrované firmy a organizace s identifikačním číslem (ověřeno 30. 12. 2026). Doplněk se zatím instaluje ze stránky https://5hatoshi.github.io/chem-formulas-word/.
+
 Podklady pro formulář v Partner Center. Texty pro zveřejnění jsou česky, poznámky pro testery anglicky.
 
 ## Název
@@ -10,7 +12,7 @@ Chemické vzorce
 
 - Podpora: https://5hatoshi.github.io/chem-formulas-word/support.html
 - Soukromí: https://5hatoshi.github.io/chem-formulas-word/privacy.html
-- Manifest k nahrání: `manifest.xml`
+- Manifest k nahrání: `addin/manifest.xml`
 
 ## Krátký popis
 
@@ -57,7 +59,7 @@ The add-in changes the document only to format formulas. Automatic conversion is
 
 1. Vytvořit účet v [Partner Center](https://partner.microsoft.com/dashboard) a projít ověřením. Ověř, jaké údaje a případné poplatky to vyžaduje, Microsoft mluví o firemním účtu.
 2. Pořídit snímky obrazovky se zobrazeným doplňkem ve Wordu. Požadované rozměry jsou uvedené přímo ve formuláři.
-3. Založit nabídku typu Office Add-in, nahrát `manifest.xml` a vyplnit texty výše.
+3. Založit nabídku typu Office Add-in, nahrát `addin/manifest.xml` a vyplnit texty výše.
 4. Odeslat ke kontrole. Podle Microsoftu trvá 3 až 5 pracovních dní.
 
 Po schválení se každá změna manifestu musí odeslat znovu a s vyšším číslem verze.

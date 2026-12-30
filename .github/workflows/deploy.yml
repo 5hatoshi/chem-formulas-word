@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: npx --yes office-addin-manifest@3.0.1 validate manifest.xml
+      - run: npx --yes office-addin-manifest@3.0.1 validate addin/manifest.xml
 
   deploy:
     needs: test
